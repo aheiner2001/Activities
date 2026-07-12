@@ -34,6 +34,21 @@ npx firebase-tools deploy --only firestore:rules
 
 `vite.config.ts` sets `base: '/Activities/'`. If your repo name differs, change `base` and `public/404.html` to match.
 
+Deploy is handled by GitHub Actions (`.github/workflows/deploy.yml`) on push to `main`.
+
+Set these repository secrets (Settings → Secrets and variables → Actions):
+
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_STORAGE_BUCKET`
+- `VITE_FIREBASE_MESSAGING_SENDER_ID`
+- `VITE_FIREBASE_APP_ID`
+
+Also enable **Pages** → Source: **GitHub Actions**.
+
+Manual alternative:
+
 ```bash
 npm install -D gh-pages
 npm run deploy
