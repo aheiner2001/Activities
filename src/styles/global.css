@@ -1,0 +1,52 @@
+:root {
+  --bg: #f5f5f0;
+  --fg: #111111;
+  --accent: #1a5f4a;
+  --border: #111111;
+  --danger: #8b1e1e;
+  --muted: #555555;
+  --font: "IBM Plex Sans", "Helvetica Neue", sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+button,
+input,
+select,
+textarea {
+  border-radius: 0;
+  border: 1px solid var(--border);
+  font: inherit;
+  background: #fff;
+  color: var(--fg);
+}
+
+button {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: #fff;
+  color: var(--fg);
+  border-color: var(--border);
+}
+
+a {
+  color: var(--accent);
+}
