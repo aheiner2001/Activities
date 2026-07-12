@@ -1,32 +1,40 @@
-# React + TypeScript + Vite
+# Activity Groups
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + Firebase app for shared activity lists, multi-slot spinning, and lightweight group events.
 
-Currently, two official plugins are available:
+## Setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Copy `.env.example` to `.env` and fill in your Firebase web config (project `sandbox-ed1e2` or your own).
+2. In Firebase Console:
+   - Enable **Email/Password** and **Google** auth
+   - Create a **Firestore** database
+   - Add `localhost` (and later your GitHub Pages URL) to Authorized domains
+3. Install and run:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+4. Deploy Firestore rules (requires Firebase CLI login):
+
+```bash
+npx firebase-tools use sandbox-ed1e2
+npx firebase-tools deploy --only firestore:rules
+```
+
+## Scripts
+
+- `npm run dev` — local app
+- `npm test` — unit tests
+- `npm run build` — production build
+- `npm run deploy` — build and publish to GitHub Pages (`gh-pages` branch)
+
+## GitHub Pages
+
+`vite.config.ts` sets `base: '/Activities/'`. If your repo name differs, change `base` and `public/404.html` to match.
+
+```bash
+npm install -D gh-pages
+npm run deploy
+```
