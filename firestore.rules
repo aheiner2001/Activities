@@ -7,14 +7,14 @@ service cloud.firestore {
     function isSelf(uid) {
       return signedIn() && request.auth.uid == uid;
     }
-    function memberDoc(groupId) {
-      return get(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    function memberPath(groupId) {
+      return /databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid);
     }
     function isMember(groupId) {
-      return signedIn() && memberDoc(groupId).exists();
+      return signedIn() && exists(memberPath(groupId));
     }
     function isOwner(groupId) {
-      return isMember(groupId) && memberDoc(groupId).data.role == 'owner';
+      return isMember(groupId) && get(memberPath(groupId)).data.role == 'owner';
     }
 
     match /users/{uid} {
