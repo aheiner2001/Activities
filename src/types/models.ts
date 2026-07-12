@@ -24,3 +24,37 @@ export type SpinEmptyError = {
   emptyCategoryIds: string[]
   emptyCategoryNames: string[]
 }
+
+export type MemberRole = 'owner' | 'member'
+
+export type UserProfile = {
+  displayName: string
+  email: string
+  createdAt: number
+}
+
+export type Group = {
+  id: string
+  name: string
+  joinCode: string
+  ownerId: string
+  categories: Category[]
+  createdAt: number
+}
+
+export type Member = {
+  uid: string
+  role: MemberRole
+  joinedAt: number
+}
+
+export type GroupEvent = {
+  id: string
+  title: string
+  itemId?: string
+  dateTime: number
+  note?: string
+  createdBy: string
+  going: Record<string, true>
+  createdAt: number
+}
