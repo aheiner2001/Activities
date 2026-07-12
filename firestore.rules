@@ -1,0 +1,64 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function memberDoc(groupId) {
+      return get(/databases/$(database)/documents/groups/$(groupId)/members/$(request.auth.uid));
+    }
+    function isMember(groupId) {
+      return signedIn() && memberDoc(groupId).exists();
+    }
+    function isOwner(groupId) {
+      return isMember(groupId) && memberDoc(groupId).data.role == 'owner';
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid);
+      allow create, update: if isSelf(uid);
+      match /groupIds/{groupId} {
+        allow read, write: if isSelf(uid);
+      }
+    }
+
+    match /groups/{groupId} {
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.keys().hasAll(['name', 'joinCode', 'ownerId', 'categories', 'createdAt']);
+      // Authenticated read allows join-by-code queries in v1.
+      allow read: if signedIn();
+      allow update: if isOwner(groupId);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(groupId) || isSelf(uid);
+        allow create: if signedIn() && isSelf(uid)
+          && (request.resource.data.role == 'member'
+            || (request.resource.data.role == 'owner'
+              && request.auth.uid == get(/databases/$(database)/documents/groups/$(groupId)).data.ownerId));
+        allow update, delete: if false;
+      }
+
+      match /items/{itemId} {
+        allow read: if isMember(groupId);
+        allow create: if isMember(groupId)
+          && request.resource.data.createdBy == request.auth.uid;
+        allow update, delete: if isMember(groupId)
+          && (resource.data.createdBy == request.auth.uid || isOwner(groupId));
+      }
+
+      match /events/{eventId} {
+        allow read: if isMember(groupId);
+        allow create: if isMember(groupId)
+          && request.resource.data.createdBy == request.auth.uid;
+        allow update: if isMember(groupId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['going']);
+        allow delete: if isOwner(groupId) || resource.data.createdBy == request.auth.uid;
+      }
+    }
+  }
+}
