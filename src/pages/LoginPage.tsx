@@ -1,106 +1,69 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { ErrorBanner } from '../components/ErrorBanner'
 
 export function LoginPage() {
-  const { user, loading, error, clearError, signInEmail, signUpEmail, signInGoogle } = useAuth()
+  const { user, loading, error, clearError, signInLocal } = useAuth()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin')
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [mode, setMode] = useState<'home' | 'join' | 'create'>('home')
   const [displayName, setDisplayName] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
   if (!loading && user) return <Navigate to="/" replace />
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
+  async function onSubmit(e?: React.FormEvent) {
+    e?.preventDefault()
     setSubmitting(true)
     try {
-      if (mode === 'signin') {
-        await signInEmail(email, password)
-      } else {
-        await signUpEmail(email, password, displayName.trim() || 'User')
-      }
+      await signInLocal(displayName || 'Family')
       navigate('/')
     } catch {
-      // error already set in auth context
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  async function onGoogle() {
-    setSubmitting(true)
-    try {
-      await signInGoogle()
-      navigate('/')
-    } catch {
-      // error already set
+      // error handled in context
     } finally {
       setSubmitting(false)
     }
   }
 
   return (
-    <main style={{ maxWidth: 420, margin: '0 auto', padding: '2rem' }}>
-      <h1 style={{ marginTop: 0 }}>Activity Groups</h1>
-      <p style={{ color: 'var(--muted)' }}>
-        {mode === 'signin' ? 'Sign in to continue' : 'Create an account'}
-      </p>
+    <main className="login-card">
+      <header className="login-header">
+        <h1>ACTIVITY GROUPS</h1>
+        <p className="subtitle">JOIN AND CREATE</p>
+      </header>
+
       {error ? <ErrorBanner message={error} onClose={clearError} /> : null}
-      <form onSubmit={onSubmit} style={{ display: 'grid', gap: '0.75rem' }}>
-        {mode === 'signup' ? (
-          <label style={{ display: 'grid', gap: '0.25rem' }}>
-            Display name
-            <input
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              autoComplete="nickname"
-            />
+
+      {mode === 'home' ? (
+        <div className="home-actions">
+          <button className="big" onClick={() => setMode('join')}>
+            1. JOIN
+          </button>
+          <button className="big" onClick={() => setMode('create')}>
+            2. CREATE
+          </button>
+        </div>
+      ) : (
+        <form className="entry-form" onSubmit={onSubmit}>
+          <label>
+            Family name
+            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
           </label>
-        ) : null}
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Email
-          <input
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-        </label>
-        <label style={{ display: 'grid', gap: '0.25rem' }}>
-          Password
-          <input
-            type="password"
-            required
-            minLength={6}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-          />
-        </label>
-        <button type="submit" disabled={submitting}>
-          {mode === 'signin' ? 'Sign in' : 'Sign up'}
-        </button>
-      </form>
-      <div style={{ marginTop: '1rem', display: 'grid', gap: '0.75rem' }}>
-        <button type="button" className="secondary" onClick={onGoogle} disabled={submitting}>
-          Continue with Google
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => {
-            clearError()
-            setMode(mode === 'signin' ? 'signup' : 'signin')
-          }}
-        >
-          {mode === 'signin' ? 'Need an account? Sign up' : 'Have an account? Sign in'}
-        </button>
-      </div>
+          <div className="form-actions">
+            <button type="submit" className="big" disabled={submitting}>
+              Continue
+            </button>
+            <button
+              type="button"
+              className="secondary small"
+              onClick={() => setMode('home')}
+              disabled={submitting}
+            >
+              Back
+            </button>
+          </div>
+        </form>
+      )}
     </main>
   )
 }

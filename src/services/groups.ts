@@ -1,15 +1,3 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  setDoc,
-  where,
-  type Unsubscribe,
-} from 'firebase/firestore'
-import { db } from '../lib/firebase'
 import { generateJoinCode } from '../lib/joinCode'
 import type { Category, Group } from '../types/models'
 
@@ -19,115 +7,122 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'places', name: 'Places' },
 ]
 
-function mapGroup(id: string, data: Record<string, unknown>): Group {
+const LS_GROUPS_KEY = 'ag_groups'
+const LS_USER_GROUPS_PREFIX = 'ag_userGroups:'
+
+function readAllGroups(): Group[] {
+  try {
+    const raw = localStorage.getItem(LS_GROUPS_KEY)
+    if (!raw) return []
+    return JSON.parse(raw) as Group[]
+  } catch (e) {
+    console.error('Failed to read groups', e)
+    return []
+  }
+}
+
+function writeAllGroups(groups: Group[]) {
+  localStorage.setItem(LS_GROUPS_KEY, JSON.stringify(groups))
+}
+
+function mapGroup(id: string, data: Partial<Group>): Group {
   return {
     id,
     name: String(data.name ?? ''),
     joinCode: String(data.joinCode ?? ''),
     ownerId: String(data.ownerId ?? ''),
-    categories: (data.categories as Category[]) ?? [],
-    createdAt:
-      typeof data.createdAt === 'number'
-        ? data.createdAt
-        : data.createdAt && typeof data.createdAt === 'object' && 'toMillis' in data.createdAt
-          ? Number((data.createdAt as { toMillis: () => number }).toMillis())
-          : Date.now(),
+    categories: (data.categories as Category[]) ?? DEFAULT_CATEGORIES,
+    createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
   }
 }
 
 export async function addUserGroupLink(uid: string, groupId: string): Promise<void> {
-  await setDoc(doc(db, 'users', uid, 'groupIds', groupId), {
-    joinedAt: Date.now(),
-  })
+  try {
+    const key = `${LS_USER_GROUPS_PREFIX}${uid}`
+    const raw = localStorage.getItem(key)
+    const arr = raw ? (JSON.parse(raw) as string[]) : []
+    if (!arr.includes(groupId)) arr.push(groupId)
+    localStorage.setItem(key, JSON.stringify(arr))
+  } catch (e) {
+    console.error('Failed to add user group link', e)
+  }
 }
 
 export async function createGroup(name: string, ownerId: string): Promise<Group> {
   const trimmed = name.trim()
   if (!trimmed) throw new Error('Group name is required')
 
+  const groups = readAllGroups()
   let joinCode = ''
-  for (let attempt = 0; attempt < 5; attempt++) {
+  for (let attempt = 0; attempt < 20; attempt++) {
     const candidate = generateJoinCode()
-    const existing = await getDocs(query(collection(db, 'groups'), where('joinCode', '==', candidate)))
-    if (existing.empty) {
+    if (!groups.find((g) => g.joinCode === candidate)) {
       joinCode = candidate
       break
     }
   }
   if (!joinCode) throw new Error('Could not generate a unique join code')
 
-  const groupRef = doc(collection(db, 'groups'))
+  const id = `g-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   const createdAt = Date.now()
-  const payload = {
+  const payload: Group = {
+    id,
     name: trimmed,
     joinCode,
     ownerId,
     categories: DEFAULT_CATEGORIES,
     createdAt,
   }
-  await setDoc(groupRef, payload)
-  await setDoc(doc(db, 'groups', groupRef.id, 'members', ownerId), {
-    role: 'owner',
-    joinedAt: createdAt,
-  })
-  await addUserGroupLink(ownerId, groupRef.id)
-  return mapGroup(groupRef.id, payload)
+  groups.push(payload)
+  writeAllGroups(groups)
+  await addUserGroupLink(ownerId, id)
+  return payload
 }
 
 export async function joinGroupByCode(rawCode: string, uid: string): Promise<Group> {
   const code = rawCode.trim().toUpperCase()
   if (!code) throw new Error('Group not found')
 
-  const snaps = await getDocs(query(collection(db, 'groups'), where('joinCode', '==', code)))
-  if (snaps.empty) throw new Error('Group not found')
-
-  const groupDoc = snaps.docs[0]!
-  const group = mapGroup(groupDoc.id, groupDoc.data() as Record<string, unknown>)
-
-  const memberRef = doc(db, 'groups', group.id, 'members', uid)
-  const memberSnap = await getDoc(memberRef)
-  if (!memberSnap.exists()) {
-    await setDoc(memberRef, { role: 'member', joinedAt: Date.now() })
-  }
+  const groups = readAllGroups()
+  const group = groups.find((g) => g.joinCode === code)
+  if (!group) throw new Error('Group not found')
   await addUserGroupLink(uid, group.id)
   return group
 }
 
-export function subscribeUserGroups(uid: string, cb: (groups: Group[]) => void): Unsubscribe {
-  const linksRef = collection(db, 'users', uid, 'groupIds')
-  return onSnapshot(linksRef, async (linkSnap) => {
-    const groups: Group[] = []
-    for (const link of linkSnap.docs) {
-      const groupSnap = await getDoc(doc(db, 'groups', link.id))
-      if (groupSnap.exists()) {
-        groups.push(mapGroup(groupSnap.id, groupSnap.data() as Record<string, unknown>))
-      }
-    }
-    groups.sort((a, b) => a.name.localeCompare(b.name))
-    cb(groups)
-  })
+export function subscribeUserGroups(uid: string, cb: (groups: Group[]) => void): () => void {
+  const raw = localStorage.getItem(`${LS_USER_GROUPS_PREFIX}${uid}`)
+  const ids = raw ? (JSON.parse(raw) as string[]) : []
+  const groups = readAllGroups().filter((g) => ids.includes(g.id))
+  groups.sort((a, b) => a.name.localeCompare(b.name))
+  cb(groups)
+  return () => {
+    // no-op for local storage
+  }
 }
 
-export function subscribeGroup(groupId: string, cb: (group: Group | null) => void): Unsubscribe {
-  return onSnapshot(doc(db, 'groups', groupId), (snap) => {
-    if (!snap.exists()) {
-      cb(null)
-      return
-    }
-    cb(mapGroup(snap.id, snap.data() as Record<string, unknown>))
-  })
+export function subscribeGroup(groupId: string, cb: (group: Group | null) => void): () => void {
+  const group = readAllGroups().find((g) => g.id === groupId) ?? null
+  cb(group)
+  return () => {
+    // no-op
+  }
 }
 
 export async function updateCategories(groupId: string, categories: Category[]): Promise<void> {
-  await setDoc(doc(db, 'groups', groupId), { categories }, { merge: true })
+  const groups = readAllGroups()
+  const idx = groups.findIndex((g) => g.id === groupId)
+  if (idx === -1) throw new Error('Group not found')
+  groups[idx] = { ...groups[idx], categories }
+  writeAllGroups(groups)
 }
 
-export async function getMemberRole(
-  groupId: string,
-  uid: string,
-): Promise<'owner' | 'member' | null> {
-  const snap = await getDoc(doc(db, 'groups', groupId, 'members', uid))
-  if (!snap.exists()) return null
-  const role = snap.data().role
-  return role === 'owner' || role === 'member' ? role : null
+export async function getMemberRole(groupId: string, uid: string): Promise<'owner' | 'member' | null> {
+  const groups = readAllGroups()
+  const group = groups.find((g) => g.id === groupId)
+  if (!group) return null
+  if (group.ownerId === uid) return 'owner'
+  const raw = localStorage.getItem(`${LS_USER_GROUPS_PREFIX}${uid}`)
+  const ids = raw ? (JSON.parse(raw) as string[]) : []
+  return ids.includes(groupId) ? 'member' : null
 }

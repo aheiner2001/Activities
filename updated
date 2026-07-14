@@ -1,0 +1,54 @@
+# Change map for the family-only version
+
+This file lists the main files to edit for each requested change and includes a reusable AI prompt for each one.
+
+## 1) Remove Google authentication and switch to a simple local-only entry flow
+
+Files to change:
+- [src/pages/LoginPage.tsx](src/pages/LoginPage.tsx) — Replace the current Google/email/password form with a simple family code or name entry screen.
+- [src/context/AuthContext.tsx](src/context/AuthContext.tsx) — Remove Firebase auth logic and replace it with a local-only session state.
+- [src/components/ProtectedRoute.tsx](src/components/ProtectedRoute.tsx) — Stop blocking routes based on a Firebase user.
+- [src/App.tsx](src/App.tsx) — Simplify the router if auth is no longer required.
+- [src/lib/firebase.ts](src/lib/firebase.ts) — Remove or minimize auth-related Firebase setup if you no longer need it.
+
+AI prompts:
+- For [src/pages/LoginPage.tsx](src/pages/LoginPage.tsx): "Refactor this React login page so it no longer uses Google sign-in, email sign-in, or sign-up. Replace it with a simple family-only entry screen that asks for a family name or access code and routes the user into the app without Firebase authentication."
+- For [src/context/AuthContext.tsx](src/context/AuthContext.tsx): "Rewrite this auth context so it uses a local-only session instead of Firebase authentication. Remove Google and email sign-in logic, provide a simple local user state, and keep the app working without network-based login."
+- For [src/components/ProtectedRoute.tsx](src/components/ProtectedRoute.tsx): "Update this route guard so it no longer depends on Firebase auth. It should allow access based on a local-only session or a simple stored flag."
+- For [src/App.tsx](src/App.tsx): "Simplify the router structure for a no-login app. Remove the need for protected routes based on authentication and make the dashboard the default experience."
+- For [src/lib/firebase.ts](src/lib/firebase.ts): "Remove Firebase auth setup from this file if the app will be using a local-only flow instead of Google or email authentication."
+
+## 2) Use a code to create or join a group, and save the dashboard locally
+
+Files to change:
+- [src/pages/DashboardPage.tsx](src/pages/DashboardPage.tsx) — Keep the create/join group UI, but change the storage behavior to use local storage instead of Firestore-backed user groups.
+- [src/services/groups.ts](src/services/groups.ts) — Replace Firestore-based group creation and join logic with localStorage-backed functions.
+- [src/types/models.ts](src/types/models.ts) — Adjust or extend the group model if you need extra fields for local-only storage.
+- [src/pages/group/GroupLayout.tsx](src/pages/group/GroupLayout.tsx) — Make the group view read from local group data instead of Firebase membership checks.
+
+AI prompts:
+- For [src/pages/DashboardPage.tsx](src/pages/DashboardPage.tsx): "Refactor this dashboard so the user can create a new group or join one with a code, and persist those groups locally in the browser using localStorage. Keep the current UI style but change the data source to local-only."
+- For [src/services/groups.ts](src/services/groups.ts): "Replace the Firestore group service with a localStorage-based implementation that can create groups, join groups by code, and list the user’s groups from browser storage."
+- For [src/types/models.ts](src/types/models.ts): "Update the app’s group model for a local-only implementation, adding any fields needed to store group metadata and join codes in browser storage."
+- For [src/pages/group/GroupLayout.tsx](src/pages/group/GroupLayout.tsx): "Update this group layout so it reads group details and membership from localStorage instead of relying on Firebase membership checks."
+
+## 3) Change the login and app styling
+
+Files to change:
+- [src/styles/global.css](src/styles/global.css) — Update the color palette, spacing, typography, buttons, and base layout styling.
+- [src/pages/LoginPage.tsx](src/pages/LoginPage.tsx) — Redesign the login/entry screen with a simpler, family-friendly look.
+- [src/pages/DashboardPage.tsx](src/pages/DashboardPage.tsx) — Refresh the dashboard layout and cards.
+- [src/pages/group/GroupLayout.tsx](src/pages/group/GroupLayout.tsx) — Update the group page header, navigation, and content spacing.
+
+AI prompts:
+- For [src/styles/global.css](src/styles/global.css): "Redesign the app’s global theme with a softer, more family-friendly style. Update the colors, spacing, typography, buttons, borders, and overall look and feel for a calmer experience."
+- For [src/pages/LoginPage.tsx](src/pages/LoginPage.tsx): "Restyle this entry screen so it feels welcoming and simple for family use. Make the layout cleaner, the typography more polished, and the form easier to understand."
+- For [src/pages/DashboardPage.tsx](src/pages/DashboardPage.tsx): "Refresh this dashboard with a cleaner, more polished layout for creating and joining groups. Improve spacing, cards, buttons, and visual hierarchy."
+- For [src/pages/group/GroupLayout.tsx](src/pages/group/GroupLayout.tsx): "Update the group page styling so the header, navigation, and content sections feel consistent with the rest of the app’s new design."
+
+
+use
+## Recommended implementation order
+1. Replace the auth flow with a local-only entry screen.
+2. Move group create/join/dashboard storage from Firestore to localStorage.
+3. Rework the styles so the login page and app feel consistent.
